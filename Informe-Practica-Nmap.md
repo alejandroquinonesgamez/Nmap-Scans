@@ -567,7 +567,7 @@ El filtrado por MAC es eficaz en un segmento de broadcast local cuando el firewa
 
 ### Objetivo
 
-Aplicar una lista blanca de direcciones IP de origen en iptables y comprobar las limitaciones del spoofing de IP frente a la reconfiguración real de la interfaz del atacante.
+Aplicar una lista blanca de direcciones IP de origen en iptables, comprobar el bloqueo del tráfico no autorizado y evaluar técnicas de evasión mediante IP spoofing con Nmap (`-S`) y, en su caso, la reconfiguración de la interfaz del atacante.
 
 ### Procedimiento
 
@@ -580,7 +580,7 @@ iptables -A INPUT -p tcp -j REJECT --reject-with tcp-reset
 
 ![Reglas de filtrado por IP de origen](https://raw.githubusercontent.com/alejandroquinonesgamez/Nmap-Scans/main/Capturas/90%20-%20Firewall%20Rules.png)
 
-**Paso 2.** Desde la IP original de Kali, se ejecutan los escaneos habituales sin éxito.
+**Paso 2.** Desde la IP original de Kali (10.0.1.7), se ejecutan los escaneos habituales sin éxito.
 
 ![Escaneos bloqueados por filtro de IP](https://raw.githubusercontent.com/alejandroquinonesgamez/Nmap-Scans/main/Capturas/91%20-%20sT.png)
 
@@ -592,11 +592,45 @@ iptables -A INPUT -p tcp -j REJECT --reject-with tcp-reset
 
 ![Escaneo Xmas bloqueado por filtro de IP](https://raw.githubusercontent.com/alejandroquinonesgamez/Nmap-Scans/main/Capturas/91%20-%20sX.png)
 
-**Paso 3.** Se intenta el bypass mediante opciones de spoofing de Nmap (sin éxito en escenarios donde no se reciben respuestas al IP falsificado).
+**Paso 3.** Se intenta el bypass mediante spoofing de IP con Nmap, sin modificar aún la configuración de red. Aunque el objetivo responde a `ping`, los escaneos con `-S 10.0.1.111` fallan con el error `setup_target: failed to determine route to 10.0.1.254`, porque el sistema no dispone de ruta para enviar tráfico con una IP origen que no está asignada a ninguna interfaz.
 
-![Primer intento de bypass por spoofing de IP](https://raw.githubusercontent.com/alejandroquinonesgamez/Nmap-Scans/main/Capturas/92%20-%20First%20try.png)
+```bash
+nmap -p22,80 -e eth0 -S 10.0.1.111 -sS 10.0.1.254 -Pn
+```
 
-**Paso 4.** Se asigna de forma estática la dirección permitida a la interfaz de Kali:
+![Primer intento de spoofing de IP sin éxito](https://raw.githubusercontent.com/alejandroquinonesgamez/Nmap-Scans/main/Capturas/92%20-%20First%20try.png)
+
+```bash
+nmap -e eth0 -S 10.0.1.111 10.0.1.254
+```
+
+![Tercer intento de spoofing sin ruta hacia el objetivo](https://raw.githubusercontent.com/alejandroquinonesgamez/Nmap-Scans/main/Capturas/95%20-%20Third%20Try%20(Fail).png)
+
+**Paso 4.** Se añade la dirección permitida como IP secundaria en la interfaz `eth0`, de modo que el kernel pueda enrutar correctamente las respuestas asociadas al spoofing:
+
+```bash
+sudo ip addr add 10.0.1.111/24 dev eth0
+```
+
+![Asignación de IP secundaria 10.0.1.111 en eth0](https://raw.githubusercontent.com/alejandroquinonesgamez/Nmap-Scans/main/Capturas/96%20-%20Fourth%20Try.png)
+
+**Paso 5.** Se contrasta el comportamiento sin y con spoofing. Un escaneo SYN estándar desde la IP principal (10.0.1.7), pese a tener la secundaria configurada, sigue reportando los puertos como **closed**, pues el firewall evalúa la IP origen real del flujo.
+
+```bash
+nmap -sS -p22,80 10.0.1.254
+```
+
+![Escaneo sin spoofing con IP secundaria configurada](https://raw.githubusercontent.com/alejandroquinonesgamez/Nmap-Scans/main/Capturas/97%20-%20No%20Spoofing.png)
+
+**Paso 6.** Con la IP secundaria en la interfaz y la opción `-S`, el escaneo se realiza aparentando el origen 10.0.1.111 y los puertos 22 y 80 se detectan como **open**.
+
+```bash
+nmap -e eth0 -S 10.0.1.111 -sS -p22,80 10.0.1.254
+```
+
+![Spoofing de IP exitoso con Nmap](https://raw.githubusercontent.com/alejandroquinonesgamez/Nmap-Scans/main/Capturas/97%20-%20Success%20Spoofing.png)
+
+**Paso 7 (alternativa).** Como método complementario, se puede sustituir por completo la dirección de la interfaz en lugar de usar `-S`. Tras detener NetworkManager y asignar únicamente 10.0.1.111/24 a `eth0`, los escaneos convencionales también alcanzan el objetivo.
 
 ```bash
 sudo systemctl stop NetworkManager
@@ -606,17 +640,15 @@ sudo ip link set eth0 up
 sudo systemctl start NetworkManager
 ```
 
-![Reconfiguración de la interfaz con IP 10.0.1.111](https://raw.githubusercontent.com/alejandroquinonesgamez/Nmap-Scans/main/Capturas/93%20-%20Second%20try.png)
+![Reconfiguración completa de la interfaz con IP 10.0.1.111](https://raw.githubusercontent.com/alejandroquinonesgamez/Nmap-Scans/main/Capturas/93%20-%20Second%20try.png)
 
-**Paso 5.** Con la IP autorizada, los escaneos recuperan la visibilidad de los servicios.
+![Escaneos tras asignar IP permitida de forma exclusiva](https://raw.githubusercontent.com/alejandroquinonesgamez/Nmap-Scans/main/Capturas/94%20-%20Other%20Scans.png)
 
-![Escaneos tras asignar IP permitida](https://raw.githubusercontent.com/alejandroquinonesgamez/Nmap-Scans/main/Capturas/94%20-%20Other%20Scans.png)
-
-![Escaneo SYN tras asignar IP permitida](https://raw.githubusercontent.com/alejandroquinonesgamez/Nmap-Scans/main/Capturas/94%20-%20sS.png)
+![Escaneo SYN tras asignar IP permitida de forma exclusiva](https://raw.githubusercontent.com/alejandroquinonesgamez/Nmap-Scans/main/Capturas/94%20-%20sS.png)
 
 ### Resultados y análisis
 
-El filtrado por IP de origen bloquea correctamente el tráfico no autorizado. El spoofing de IP con Nmap (`-S`) no permite completar escaneos que requieren recibir respuestas, puesto que las respuestas se dirigirían a la IP falsificada. La evasión práctica pasa por adoptar realmente la dirección permitida en la interfaz de red, lo que subraya la diferencia entre spoofing en pruebas de inundación y reconocimiento bidireccional.
+El filtrado por IP de origen bloquea correctamente el tráfico procedente de direcciones no incluidas en la lista blanca. El spoofing con `-S` no funciona de forma aislada: sin una IP local que coincida con la falsificada, Nmap no puede determinar la ruta hacia el objetivo. No obstante, al añadir 10.0.1.111 como dirección secundaria en `eth0`, el escaneo `nmap -e eth0 -S 10.0.1.111 -sS` evade el filtro y revela los puertos abiertos, demostrando que el bypass por spoofing es viable en el laboratorio cuando la pila de red del atacante está preparada para ello. La alternativa de reemplazar por completo la IP de la interfaz (paso 7) confirma el mismo efecto sin depender de `-S`, útil para comparar ambos enfoques de evasión.
 
 ---
 
@@ -681,7 +713,7 @@ El script NSE amplía Nmap con lógica personalizada de auditoría. En este ejem
 
 A lo largo de la práctica se ha constatado que la eficacia de un cortafuegos basado en iptables depende estrechamente del criterio de filtrado elegido: flags TCP, longitud de paquete, TTL, puerto origen, dirección MAC o IP. Cada modalidad de escaneo de Nmap genera un perfil de tráfico distinto, de modo que una regla que bloquea un tipo de sondeo puede dejar pasar otro.
 
-Las técnicas de evasión —escaneos FIN, Null y Xmas, SYN stealth, fragmentación, `--data-length`, `--ttl`, `-g`, `--spoof-mac`, cambio real de MAC o IP, y scripts NSE— ilustran que la seguridad perimetral no puede basarse en un único mecanismo. Un diseño robusto combina varias capas de defensa, monitorización del tráfico anómalo y la asunción de que, en un entorno controlado como el laboratorio Cyberlab-v1, el atacante dispone de privilegios y conocimiento para adaptar sus herramientas.
+Las técnicas de evasión —escaneos FIN, Null y Xmas, SYN stealth, fragmentación, `--data-length`, `--ttl`, `-g`, `--spoof-mac`, IP spoofing con `-S` (previa asignación de la IP en la interfaz), cambio real de MAC o IP, y scripts NSE— ilustran que la seguridad perimetral no puede basarse en un único mecanismo. Un diseño robusto combina varias capas de defensa, monitorización del tráfico anómalo y la asunción de que, en un entorno controlado como el laboratorio Cyberlab-v1, el atacante dispone de privilegios y conocimiento para adaptar sus herramientas.
 
 Por último, las limitaciones propias del entorno virtual (segmentos L2, respuestas a IPs falsificadas, necesidad de privilegios root para `-sS`) deben tenerse en cuenta al extrapolar estos resultados a escenarios de producción.
 
