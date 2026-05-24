@@ -1,0 +1,114 @@
+Escaneo y evasión de firewalls con nmap
+
+Descripción de la tarea
+
+Nmap es un programa de código abierto que sirve para efectuar escaneo de puertos y descubrir servicios en una red informática. Se puede descargar de http://nmap.org y dispone de herramientas gráficas como zenmap. En Kali Linux no hará falta descargarlo puesto que está preinstalado.
+
+En esta práctica trataremos de entender el filtrado de paquetes que realiza un firewall como IPTABLES y qué tipos de escáneres de nmap podemos usar para saltarnos el filtrado. En conjunto con nmap se usará la herramienta Wireshark para analizar el tráfico de paquetes entre la máquina atacante y el Firewall. Para realizar esta tarea se seguirán los siguientes artículos:
+
+Web de Hacking Articles.
+
+Understanding Guide to Nmap Firewall Scan (Part 1). https://www.hackingarticles.in/understanding-guide-nmap-firewall-scan-part-1/
+Understanding Guide to Nmap Firewall Scan (Part 2). https://www.hackingarticles.in/understanding-guide-nmap-firewall-scan-part-2/
+
+Se empleará el laboratorio de ciberseguridad Cyberlab-v1 diseñado en esta unidad. La máquina atacante será la máquina Kali Linux, y el firewall será el Ubuntu server (router) de este laboratorio.
+
+Otros recursos:
+
+Puertos comunes: https://twitter.com/eduSatoe/status/1053189147454853121/photo/1
+
+nmap Cheet Sheet: https://www.stationx.net/nmap-cheat-sheet/
+
+Guía de nmap: https://github.com/jasonniebauer/Nmap-Cheatsheet
+
+
+El objetivo de la tarea es que sepas distinguir los diferentes tipos de escaneo que proporciona nmap y cómo funciona un cortafuegos de filtrado de paquetes para detectar los escaneos. De este modo, se aprenderá a evitar las restricciones de los cortafuegos.
+
+Ejercicios
+
+A continuación se describen los ejercicios de los que consta esta tarea.
+
+Ejercicio 1. Escaneo y bloqueo de TCP Scan.
+
+En este primer ejercicio se realizarán los siguientes pasos:
+
+un escaneo TCP scan (-sT) para comprobar los puertos abiertos de la máquina.
+
+Añadiremos la regla iptables necesaria para bloquear este escaneo comprobando nuevamente el funcionamiento del TCP Scan.
+
+Ejercicio 2. Bypass del bloqueo de paquetes SYN del Firewall.
+
+En este ejercicio se probarán distintos tipos de escaneos para tratar de evitar el filtrado anterior. Se usará Wireshark para analizar el tráfico generado.
+
+Realiza un FIN Scan (-sF) para comprobar si se detectan los puertos abiertos y nos saltamos las restricciones del cortafuegos.
+
+Realiza un NULL Scan (-sN) para comprobar si se detectan los puertos abiertos y nos saltamos las restricciones del cortafuegos.
+
+Realiza un XMAS Scan (-sX) para comprobar si se detectan los puertos abiertos y nos saltamos las restricciones del cortafuegos.
+
+Ejercicio 3. Bloqueo de paquetes FIN, NULL y XMAS.
+
+En este ejercicio vamos a bloquear los tipos de escáner que todavía ofrecen información de puertos abiertos.
+
+Añade la regla necesaria en iptables para bloquear los paquetes FIN. Vuelve a comprobar los tres escaneos para ver si la regla funciona adecuadamente y si los otros dos escaneos siguen funcionando.
+
+Añade las reglas necesarias en iptables para bloquear los paquetes NULL y XMAS y comprueba que estos escaneos ya no ofrecen información de puertos abiertos.
+
+Ejercicio 4. Bloqueo por tamaño del paquete y bypass con Stealth Scan.
+
+En este ejercicio, en vez de bloquear los paquetes utilizando los flags, lo haremos utilizando el tamaño del paquete. Deberás utilizar una configuración limpia de reglas iptables borrando las reglas creadas en los ejercicios anteriores.
+
+Añade el bloqueo de paquetes de 60 bytes de longitud para bloquear los escáneres TCP (-sT).
+
+Realiza un escaneo Stealth (-sS) y comprueba si se evitan las restricciones del cortafuegos.
+
+Ejercicio 5. Fragment Scan y bypass de filtro de tamaño de paquetes.
+
+Añade el bloqueo de paquetes de 60, 44 y 40 bytes de longitud y comprueba que los escaneos FIN, NULL y XMAS no funcionan.
+
+Emplea el escaneo Fragment (-f) y comprueba los resultados.
+
+Emplea el escaneo personalizando el tamaño de los paquetes (--data-length) y comprueba los resultados.
+
+Añade un filtro de paquetes de tamaño entre 1-100 bytes y prueba la opción --data-length para evitar el filtrado.
+
+ 
+
+Ejercicio 6. Filtrado y bypass de TTL.
+
+Otro valor empleado por el filtrado de paquetes es el campo Time-To-Live (TTL). En este ejercicio se realizarán pruebas de filtrado y bypass basados en este valor.
+
+Establece una regla en iptables para filtrar los paquetes con valor ttl=64 y comprueba el comportamiento de los diferentes escáneres.
+
+Establece una regla en iptables para filtrar paquetes con valor menor o igual que 64 y comprueba el comportamiento de los diferentes escáneres.
+
+Realiza el bypass de las reglas anteriores.
+
+Ejercicio 7. Filtrado por el puerto origen de los paquetes.
+
+En este ejercicio se aplicarán reglas para filtrar paquetes según el puerto origen del mismo.
+
+Añade una regla en iptables para que solo se permita la conexión a un puerto origen de tu elección y que se bloquee el resto del tráfico.
+
+Comprueba si tienen éxito los distintos escáneres de nmap.
+
+Utiliza la opción -g para definir el puerto de origen de los paquetes de nmap y comprueba si tienen éxito los escáneres.
+
+Ejercicio 8. Filtrado de direcciones MAC y técnicas de MAC spoofing con nmap.
+
+En este ejercicio se comprobará cómo el administrador puede bloquear o permitir solo el acceso a determinadas direcciones MAC y cómo podemos evitar estas restricciones con nmap.
+
+Añade las reglas iptables para permitir solo la conexión a una determinada MAC de tu elección.
+
+Realiza el escaneo con las opciones de nmap para falsificar la dirección MAC utilizada.
+
+Ejercicio 9. Filtrado de direcciones IP y técnicas de IP spoofing con nmap.
+
+Este ejercicio es similar al anterior pero se debe realizar el filtrado y falsificación de direcciones IP.
+
+Ejercicio 10. Programación de scripts NSE.
+
+Investiga cómo se desarrollan los scripts NSE para nmap y desarrolla uno de ejemplo de modo que puedas emplearlo en tus pruebas. Explica el código de tu script y pruébalo.
+
+
+
